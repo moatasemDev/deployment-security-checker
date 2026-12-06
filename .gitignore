@@ -1,0 +1,18 @@
+# Secrets — never commit real keys or env files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Go build output
+backend/deployment-security-checker
+*.exe
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# OS noise
+.DS_Store
