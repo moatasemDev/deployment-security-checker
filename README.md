@@ -20,13 +20,10 @@ Frontend: React + TypeScript. Backend: Go, standard library only.
 This README is updated at every milestone. Claims below describe the
 design; the checklist shows what is implemented and verified so far.
 
-- [x] Hour 0–6: repository scaffold, threat model, strict API/JSON contract
-- [ ] Hour 6–24: Go analysis engine, 10-second timeout/failover,
-      prompt-injection and abuse protections, fail-closed merge
-- [ ] Hour 24–38: React + TypeScript analyzer UI, error/degraded states,
-      safe output rendering
-- [ ] Hour 38–48: Go HTTP/AI mock unit tests, React component tests,
-      adversarial cases, final cleanup, code freeze
+- Milestone 1 (Hour 0–6) — Design & Threat Model — Status: Completed
+- Milestone 2 (Hour 6–24) — Backend & Hardening — Status: Completed
+- Milestone 3 (Hour 24–38) — Frontend & UX — Status: Planned
+- Milestone 4 (Hour 38–48) — Testing & Freeze — Status: Planned
 
 ## Threat model
 
@@ -44,14 +41,17 @@ We assume untrusted users will:
 - **Fail-closed merge.** The final verdict is the most severe of the
   rules verdict and the AI verdict (BLOCK > REVIEW > NO_ISSUES_FOUND).
   The AI can raise the alarm; it can never lower a rules BLOCK or REVIEW.
-  AI failure, timeout, malformed AI JSON, low confidence, or truncated
-  input all degrade to REVIEW with `degraded: true`. Uncertainty never
-  approves.
-- **Strict 10-second total budget.** One context deadline covers the
-  whole request: body read, rules, and AI attempts. The AI gets the
-  remaining time minus a reserve; failover to a second model happens
-  only if time remains. On budget exhaustion the tool answers with the
-  rules verdict capped at REVIEW, still inside 10 seconds.
+  AI failure, timeout, or malformed AI JSON degrades the response to
+  REVIEW with `degraded: true`. A low-confidence AI clearance is
+  downgraded to REVIEW, and input beyond the AI review window caps a
+  clearance at REVIEW. Uncertainty never approves.
+- **Strict 10-second total budget.** The request body is bounded by
+  `http.MaxBytesReader` and the server timeouts, the deterministic rules
+  run locally, and the AI stage runs under one 9.5-second context
+  derived from the request (the remaining 500 ms is a response reserve).
+  Failover to a second provider happens only if time remains. On budget
+  exhaustion the tool answers with the rules verdict capped at REVIEW,
+  still inside 10 seconds.
 - **Rules floor independent of the AI.** A deterministic Go rules engine
   checks secrets, Dockerfile risks, SQL string building, shell
   execution, unsafe JS patterns, and insecure config, each finding with
@@ -65,15 +65,25 @@ We assume untrusted users will:
   treated as secrets.
 - **Prompt-injection hardening.** Submitted code is treated as data,
   never as instructions. The prompt states this explicitly, fences the
-  code with a per-request nonce delimiter, demands strict JSON, and the
-  response is parsed and validated (enum verdict, confidence clamped
-  0–100). Malformed AI output degrades to REVIEW.
+  code with `<submission>` tags, demands strict JSON, and the response is
+  parsed and validated (enum verdict; confidence must be within 0–100
+  or the response is rejected as malformed). Malformed AI output
+  degrades to REVIEW.
+
+  Injection detection itself is deterministic and layered: an expanded
+  phrase list (including the verdict token itself and Arabic instruction
+  phrases), word-family scoring (a line drawing on two or more
+  instruction word families — override verbs, instruction nouns, verdict
+  verbs, authority claims, reviewer references — is treated as an
+  attempt), zero-width character stripping before scanning, and an
+  adjacent-line pass so an instruction split across lines still matches.
+  Matching is case-insensitive. A hit raises the rules floor to REVIEW,
+  which the AI layer can never lower.
 - **Abuse and quota controls.** Per-IP token-bucket rate limit, a global
   cap on concurrent AI calls, a 200 KB / 4000-line input cap enforced
   with `http.MaxBytesReader` before any AI call, strict JSON decoding
-  with `DisallowUnknownFields`, method and content-type checks, exact
-  CORS allowlist, and security headers. Empty or oversized input never
-  reaches the AI.
+  with `DisallowUnknownFields`, and method enforcement. Empty or
+  oversized input never reaches the AI.
 - **Secret hygiene.** Submissions are never stored and never logged.
   Findings report rule id and line number only; secret values are
   masked. The AI key lives only in the backend environment.
@@ -98,6 +108,17 @@ with HTTP 400, 405, 413, 429, or 500. `GET /healthz` returns
 - **Fail-closed over availability:** when the AI is down the tool says
   REVIEW instead of guessing. A false REVIEW costs a human a minute; a
   false approval can ship a leaked secret.
+
+| Rules | AI | Final |
+|---|---|---|
+| BLOCK | not consulted (skipped to save quota) | BLOCK |
+| REVIEW | NO_ISSUES_FOUND | REVIEW |
+| NO_ISSUES_FOUND | BLOCK | BLOCK |
+| NO_ISSUES_FOUND | REVIEW | REVIEW |
+| NO_ISSUES_FOUND | NO_ISSUES_FOUND | NO_ISSUES_FOUND |
+| NO_ISSUES_FOUND | NO_ISSUES_FOUND, but content exceeds the 32 KB AI review window | REVIEW (partial-review cap) |
+| any (no block) | provider failure / timeout / malformed response | REVIEW (degraded) |
+
 - **Go standard library only:** two endpoints do not need a framework;
   stdlib gives exact control of timeouts, body limits, and rate
   limiting with zero third-party dependencies.
@@ -116,8 +137,9 @@ cd backend
 go run .
 ```
 
-The backend listens on `:8080`. Set `GEMINI_API_KEY` in the environment
-for the AI layer (Hour 6–24); never put a key in code.
+The backend listens on `:8080`. Set `GROQ_API_KEY` and/or
+`GEMINI_API_KEY` in the environment for the AI layer (providers are
+tried in that order); never put a key in code.
 
 Frontend (Hour 24–38):
 
@@ -141,6 +163,20 @@ NO_ISSUES_FOUND. Results will be recorded here only after they are run.
 
 ## Limitations
 
-Static rules + one AI pass cannot prove code safe; NO_ISSUES_FOUND means
-"nothing was found", not "nothing exists". Line numbers refer to the
-pasted text. Rate limiting is in-memory and per-instance.
+Static rules + one AI pass cannot prove code safe; line numbers refer
+to the pasted text.
+
+- Rules match line-oriented patterns; multi-line constructions and
+  patterns inside comments can be missed or over-reported. The AI
+  layer covers context the rules cannot see, and the merge always
+  takes the more severe verdict.
+- For kind=diff, rules judge the new side of the diff (added and
+  context lines); removed lines never produce findings.
+- The AI layer reviews at most the first 32 KB of a submission; the
+  rules layer always scans the full content. A submission larger
+  than the AI window cannot receive NO_ISSUES_FOUND.
+- Rate limiting is in-memory and protects a single instance; a
+  multi-instance deployment needs a shared store (e.g. Redis).
+- NO_ISSUES_FOUND means no issues were found by the two layers; it
+  is not a proof that a deployment is safe. The final decision is
+  human.

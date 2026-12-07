@@ -1,7 +1,5 @@
 package main
 
-
-
 const (
 	VerdictBlock         = "BLOCK"
 	VerdictReview        = "REVIEW"
@@ -11,13 +9,11 @@ const (
 	SeverityReview = "review"
 )
 
-
 type AnalyzeRequest struct {
 	Kind     string `json:"kind"`
 	Filename string `json:"filename,omitempty"`
 	Content  string `json:"content"`
 }
-
 
 type Finding struct {
 	RuleID      string `json:"rule_id"`
@@ -27,7 +23,6 @@ type Finding struct {
 	Explanation string `json:"explanation"`
 	Fix         string `json:"fix"`
 }
-
 
 type AnalyzeResponse struct {
 	Verdict     string    `json:"verdict"`
@@ -39,7 +34,6 @@ type AnalyzeResponse struct {
 	Findings    []Finding `json:"findings"`
 	Limitations string    `json:"limitations"`
 }
-
 
 type ErrorResponse struct {
 	Error ErrorBody `json:"error"`
