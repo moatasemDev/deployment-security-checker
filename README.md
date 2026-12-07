@@ -22,7 +22,7 @@ design; the checklist shows what is implemented and verified so far.
 
 - Milestone 1 (Hour 0–6) — Design & Threat Model — Status: Completed
 - Milestone 2 (Hour 6–24) — Backend & Hardening — Status: Completed
-- Milestone 3 (Hour 24–38) — Frontend & UX — Status: Planned
+- Milestone 3 (Hour 24–38) — Frontend & UX — Status: Completed.
 - Milestone 4 (Hour 38–48) — Testing & Freeze — Status: Planned
 
 ## Threat model
@@ -90,7 +90,7 @@ We assume untrusted users will:
 - **Safe rendering.** React renders code and findings as plain text
   only; no `dangerouslySetInnerHTML` anywhere. Verdicts use icon + text,
   never colour alone.
-
+- **CORS allowlist:** only the local UI origins (`http://localhost:5173`, `http://127.0.0.1:5173`) receive CORS headers; any other origin receives none.
 ## API contract
 
 See [docs/api-contract.md](docs/api-contract.md). Summary:
