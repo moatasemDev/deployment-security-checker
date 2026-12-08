@@ -11,16 +11,11 @@ import (
 	"strings"
 	"time"
 )
-
-// AIProvider is the seam between the analyzer and any AI vendor.
-// Tests substitute a fake implementation; production wires real ones.
 type AIProvider interface {
 	Name() string
 	Analyze(ctx context.Context, kind, content string) (aiVerdict, error)
 }
 
-// aiVerdict is the only shape an AI answer may take. Anything else a
-// provider returns is a malformed response and counts as a failure.
 type aiVerdict struct {
 	Verdict    string `json:"verdict"`
 	Confidence int    `json:"confidence"`

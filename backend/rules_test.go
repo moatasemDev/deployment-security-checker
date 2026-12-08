@@ -11,9 +11,7 @@ func findRule(findings []Finding, id string) (Finding, bool) {
 	return Finding{}, false
 }
 
-// TestRulesFire pins one canonical firing case per rule, including the
-// four rules that had never been observed firing live (SECRET_PRIVATE_KEY,
-// DEFAULT_CREDENTIALS, GO_TLS_SKIP_VERIFY, JS_EVAL).
+
 func TestRulesFire(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -50,9 +48,7 @@ func TestRulesFire(t *testing.T) {
 	}
 }
 
-// TestRulesAWSRegression is the regression test for the compound-name
-// miss: AWS_SECRET_ACCESS_KEY carries its keyword mid-name, so the old
-// keyword-adjacent pattern skipped line 1 while flagging lines 2 and 3.
+
 func TestRulesAWSRegression(t *testing.T) {
 	content := "AWS_SECRET_ACCESS_KEY=FAKE_TEST_SECRET_123456789\n" +
 		"DB_PASSWORD=FakePassword123456\n" +
@@ -71,10 +67,7 @@ func TestRulesAWSRegression(t *testing.T) {
 	}
 }
 
-// TestRulesSilent pins the cases that must NOT fire: placeholders and
-// environment references are not secrets, a static exec.Command is
-// outside GO_SHELL_EXEC's documented scope (formatted or joined strings
-// only), and kind gating keeps Docker rules out of a Go submission.
+
 func TestRulesSilent(t *testing.T) {
 	cases := []struct {
 		name       string

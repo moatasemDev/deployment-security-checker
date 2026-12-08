@@ -23,7 +23,7 @@ design; the checklist shows what is implemented and verified so far.
 - Milestone 1 (Hour 0–6) — Design & Threat Model — Status: Completed
 - Milestone 2 (Hour 6–24) — Backend & Hardening — Status: Completed
 - Milestone 3 (Hour 24–38) — Frontend & UX — Status: Completed.
-- Milestone 4 (Hour 38–48) — Testing & Freeze — Status: Planned
+- Milestone 4 (Hour 38–48) — Testing & Freeze — Status: Completed
 
 ## Threat model
 
@@ -151,15 +151,35 @@ npm run dev
 
 Vite serves the UI on `:5173`.
 
-## Testing (planned, Hour 38–48)
+## Testing
 
-Go: handler tests with `httptest`, rules table tests, merge-logic tests,
-and mocked AI servers for success, timeout, HTTP 500, malformed JSON,
-and injection attempts — including the key case where a mocked AI says
-NO_ISSUES_FOUND while rules found a secret, which must still return
-BLOCK. React: component tests for idle, loading, each verdict,
-degraded, and error states. Adversarial cases must never return
-NO_ISSUES_FOUND. Results will be recorded here only after they are run.
+Go tests (`go test ./...`, all passing):
+
+- Handler tests with `httptest`: the health endpoint, method
+  enforcement, and a rules-BLOCK analysis through the real handler.
+- Contract-error table: malformed JSON, unknown field, empty content,
+  unknown kind, wrong method, and oversized body each return their
+  documented status and error code.
+- Mocked AI providers (the provider chain is substitutable in tests):
+  provider failure and no configured provider both degrade to REVIEW;
+  failover from a failing first provider to a healthy second; an AI
+  clearance is accepted when the rules are clean; the rules floor beats
+  an AI clearance on injection content; the AI can escalate to BLOCK;
+  a slow provider is cut off by the context budget; and the AI-response
+  parser table (valid verdicts, a low-confidence clearance downgraded
+  to REVIEW, and unknown verdict, out-of-range confidence, missing
+  summary, and non-JSON responses all rejected as malformed).
+- Rules table: one firing case per rule (14 rules), a regression test
+  for compound credential names (`AWS_SECRET_ACCESS_KEY` and similar
+  multi-segment names are caught), and silence cases: placeholders and
+  environment references are exempt, a static `exec.Command` is outside
+  GO_SHELL_EXEC's documented scope, and Docker rules stay gated off for
+  non-Docker kinds.
+
+React: the UI states (idle, loading, each verdict, degraded, error)
+were verified by live end-to-end runs against the real backend.
+Automated React component tests were not written; no claim is made
+for them.
 
 ## Limitations
 
