@@ -96,7 +96,8 @@ func diffNewSide(content string) string {
 	return strings.Join(lines, "\n")
 }
 
-var secretAssignRe = regexp.MustCompile(`(?i)(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*["']?([^\s"']{8,})`)
+var secretAssignRe = regexp.MustCompile(`(?i)(?:password|passwd|secret|api[_-]?key|access[_-]?key|token)(?:[_-][a-z0-9]+)*\s*[:=]\s*["']?([^\s"']{8,})`)
+var secretKeyRe = regexp.MustCompile(`(?i)[_-]key\s*[:=]\s*["']?([^\s"']{8,})`)
 var defaultCredRe = regexp.MustCompile(`(?i)(password|passwd|user(name)?)\s*[:=]\s*["']?(admin|root|password|123456|default)["']?\s*$`)
 var fromRe = regexp.MustCompile(`(?i)^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)`)
 
@@ -117,6 +118,9 @@ var rules = []rule{
 		fix:     "Move the value to an environment variable or secret manager and rotate the exposed secret.",
 		matchLine: func(line string) bool {
 			m := secretAssignRe.FindStringSubmatch(line)
+			if m == nil {
+				m = secretKeyRe.FindStringSubmatch(line)
+			}
 			return m != nil && !isPlaceholderValue(m[1])
 		},
 	},

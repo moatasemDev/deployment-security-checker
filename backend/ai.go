@@ -181,7 +181,8 @@ func postJSON(ctx context.Context, url, auth string, body any, extraHeaders ...s
 	return raw, nil
 }
 
-func configuredProviders() []AIProvider {
+// configuredProviders is a variable so tests can substitute fake providers.
+var configuredProviders = func() []AIProvider {
 	var providers []AIProvider
 	if key := os.Getenv("GROQ_API_KEY"); key != "" {
 		providers = append(providers, groqProvider{apiKey: key, model: "openai/gpt-oss-120b"})
